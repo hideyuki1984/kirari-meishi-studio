@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>キラリ名刺スタジオ｜手すき和紙名刺＆新カット機10丁付けシステム</title>
+  <meta name="description" content="アドバンス様・ゆず様をはじめ全19社の過去名刺データを初期搭載。表裏同時プレビュー・構造化ウラ面編集・手すき紙QR最適化・新カット機（PCM-15N）10丁付けPDF出力。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23b03e2e'/><text x='32' y='45' font-size='36' text-anchor='middle' fill='white' font-family='serif'>紙</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-seal">紙</div>
+        <div>
+          <h1>キラリ名刺スタジオ</h1>
+          <p>手すき和紙名刺データ自動作成 ・ 新カット機（PCM-15N）10丁付け対応</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" role="tablist">
+        <button class="nav-btn active" data-tab="editor">名刺作成・全社プリセット</button>
+        <button class="nav-btn" data-tab="impose">10丁付け一発変換</button>
+        <button class="nav-btn" data-tab="qr">手すき紙QR最適化</button>
+        <button class="nav-btn" data-tab="history">出力履歴・バックアップ</button>
+      </nav>
+
+      <div class="row">
+        <button id="btn-open-settings" class="btn btn-ghost btn-sm">AI・プリンタ設定</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ================================================================
+         TAB 1: 3-Pane Atelier (全17社ライブラリ / 整理された編集 / 表裏同時プレビュー)
+         ================================================================ -->
+    <section id="view-editor" class="tab-view active">
+      <div class="atelier-grid">
+        <!-- PANE 1: Client Preset Library -->
+        <aside class="card">
+          <div class="card-head">
+            <h2>過去データ・法人一覧</h2>
+            <button id="btn-new-blank" class="btn btn-ghost btn-xs">+ 新規</button>
+          </div>
+          <div style="padding:10px 10px 0;">
+            <input id="preset-search" type="search" placeholder="社名・案件名で検索..." />
+          </div>
+          <div id="cat-pills" class="cat-pills"></div>
+          <div id="preset-list" class="sidebar-scroll"></div>
+        </aside>
+
+        <!-- PANE 2: Clean Sub-Tabbed Editor -->
+        <div class="card">
+          <div class="card-head">
+            <h2 id="active-preset-heading">アドバンスグループ公式</h2>
+            <div class="row">
+              <button id="btn-quick-swap" class="btn btn-soft btn-xs">スタッフ差し替え</button>
+              <button id="btn-save-overwrite" class="btn btn-ok btn-xs">上書き保存</button>
+            </div>
+          </div>
+
+          <div class="subtabs" role="tablist">
+            <button class="subtab active" data-sub="front">① オモテ面</button>
+            <button class="subtab" data-sub="back">② ウラ面・共通面</button>
+            <button class="subtab" data-sub="style">③ デザイン・ロゴ・QR</button>
+            <button class="subtab" data-sub="ai">④ AI読取・依頼文</button>
+          </div>
+
+          <!-- SUBTAB 1: FRONT -->
+          <div id="sub-front" class="subpanel active">
+            <div class="sec-label"><span>所属・氏名</span><button id="btn-auto-fix" class="btn btn-ok btn-xs">手すき紙向けに一括最適化</button></div>
+            <div class="fgrid">
+              <div class="fld span-2">
+                <label>法人名・会社名・屋号 <span id="lbl-companyPt">8.0pt</span></label>
+                <input id="f-company" type="text" />
+                <input id="f-companyPt" type="range" min="6.0" max="14.0" step="0.2" />
+              </div>
+              <div class="fld">
+                <label>事業所名・施設名</label>
+                <input id="f-department" type="text" />
+              </div>
+              <div class="fld">
+                <label>事業種別 / 運営会社（改行可）</label>
+                <textarea id="f-subDepartment" rows="2"></textarea>
+              </div>
+              <div class="fld">
+                <label>役職・資格（改行可）</label>
+                <textarea id="f-title" rows="2"></textarea>
+              </div>
+              <div class="fld">
+                <label>氏名 <span id="lbl-namePt">15.0pt</span></label>
+                <input id="f-name" type="text" />
+                <input id="f-namePt" type="range" min="9.0" max="22.0" step="0.5" />
+              </div>
+              <div class="fld">
+                <label>ふりがな / ローマ字</label>
+                <input id="f-furigana" type="text" />
+              </div>
+              <div class="fld">
+                <label>相談エリア / 補足タグ</label>
+                <input id="f-areaLabel" type="text" placeholder="例: 東広島 / EVERYDAY GOOD GOHAN!" />
+              </div>
+            </div>
+
+            <div class="sec-label"><span>住所・連絡先</span><span id="lbl-metaPt">6.8pt</span></div>
+            <div class="fgrid">
+              <div class="fld"><label>郵便番号</label><input id="f-zip" type="text" /></div>
+              <div class="fld"><label>事業所番号（ゆず一家等）</label><input id="f-officeNumber" type="text" /></div>
+              <div class="fld span-2"><label>住所（改行可）</label><textarea id="f-address" rows="2"></textarea></div>
+              <div class="fld"><label>電話番号（TEL）</label><input id="f-tel" type="text" /></div>
+              <div class="fld"><label>携帯電話</label><input id="f-mobile" type="text" /></div>
+              <div class="fld"><label>FAX</label><input id="f-fax" type="text" /></div>
+              <div class="fld"><label>メールアドレス</label><input id="f-email" type="text" /></div>
+              <div class="fld"><label>Web / URL</label><input id="f-web" type="text" /></div>
+              <div class="fld"><label>キャッチコピー / 筆文字（ご縁等）</label><input id="f-note" type="text" /></div>
+              <div class="fld span-2"><label>英語住所（アドバンス様等・改行可）</label><textarea id="f-englishAddress" rows="2"></textarea></div>
+              <div class="fld span-2">
+                <label>連絡先文字サイズ（手すき紙は6.5pt以上推奨）</label>
+                <input id="f-metaPt" type="range" min="5.5" max="10.0" step="0.2" />
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 2: STRUCTURED BACK EDITOR -->
+          <div id="sub-back" class="subpanel">
+            <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+              <label class="chk"><input id="ed-hasBack" type="checkbox" /> ウラ面（両面印刷）を有効にする</label>
+              <label class="chk"><input id="ed-backRotate180" type="checkbox" /> タテ両面ウラ180°反転（アドバンス仕様）</label>
+            </div>
+
+            <div class="fld" style="margin-bottom:12px;">
+              <label>ウラ面レイアウト形式（見やすい構造化編集）</label>
+              <select id="b-mode">
+                <option value="advance_group">アドバンス公式（4法人カラー一覧＋QR）</option>
+                <option value="yuzu_directory">ゆず公式（黄色帯『事業所一覧』＋2法人＋2QR）</option>
+                <option value="manabi_classrooms">まなびの広場公式（3教室カード一覧）</option>
+                <option value="will_navy">ウィル訪問看護公式（濃紺背景＋3丸バッジ）</option>
+                <option value="akebono_dark">チャコール背景・白抜き英語ウラ面</option>
+                <option value="free">汎用・自由記述ウラ面（QR付き）</option>
+              </select>
+            </div>
+
+            <!-- Dynamic Structured Back Editor Mount -->
+            <div id="structured-back-editor"></div>
+          </div>
+
+          <!-- SUBTAB 3: STYLE / LOGO / FRONT QR -->
+          <div id="sub-style" class="subpanel">
+            <div class="sec-label"><span>テンプレート・手すき和紙調整</span></div>
+            <div class="fgrid">
+              <div class="fld"><label>案件名（出力ファイル名）</label><input id="ed-projectName" type="text" /></div>
+              <div class="fld"><label>クライアント法人名</label><input id="ed-clientName" type="text" /></div>
+              <div class="fld">
+                <label>向き（新カット機）</label>
+                <select id="ed-orientation">
+                  <option value="tate">縦型 55×91mm（10丁タテ）</option>
+                  <option value="yoko">横型 91×55mm（10丁横）</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label>デザインテンプレート</label>
+                <select id="ed-layout">
+                  <optgroup label="法人専用デザイン">
+                    <option value="advance_tate">アドバンス公式（縦・3色半円）</option>
+                    <option value="advance_mainichi">まいにちごはん（縦）</option>
+                    <option value="will_nursing">ウィル訪問看護（縦・濃紺帯）</option>
+                    <option value="yuzu_shafuku">社会福祉法人ゆず（横・ゆず果実）</option>
+                    <option value="yuzu_ikka">ゆず一家（横・『居』透かし）</option>
+                    <option value="yuzu_kk_tate">株式会社ゆず（縦・中央揃え）</option>
+                    <option value="manabi_front">まなびの広場（横・緑ライン）</option>
+                    <option value="ibara_hospital">井原市民病院（横・濃紺斜め帯）</option>
+                    <option value="yamaichi_goen">山一精肉店（横・筆文字『ご縁』）</option>
+                    <option value="nishikawa_minimal">にしかわえみ（縦・和紙ミニマル）</option>
+                  </optgroup>
+                  <optgroup label="汎用レイアウト">
+                    <option value="business_left">ビジネス定番（左揃え）</option>
+                    <option value="washi_center">和紙映え・余白広め（中央）</option>
+                    <option value="shop_qr">ショップ・工房（QR主役）</option>
+                    <option value="tate_modern">縦型・和モダン</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="fld">
+                <label>手すき紙モード</label>
+                <select id="ed-washiMode">
+                  <option value="standard">標準（元データ忠実）</option>
+                  <option value="washi_airy">和紙映え（余白広め）</option>
+                  <option value="bold_ink">にじみ対策（くっきり太字）</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label>書体</label>
+                <select id="ed-fontId">
+                  <option value="mincho">明朝体（和紙定番・上品）</option>
+                  <option value="gothic">角ゴシック（くっきり）</option>
+                  <option value="rounded">やわらかゴシック（店舗向け）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:10px;">
+              <label class="chk">文字色 <input id="ed-textColor" type="color" /></label>
+              <label class="chk">アクセント <input id="ed-accentColor" type="color" /></label>
+              <label class="chk">背景色 <input id="ed-bgColor" type="color" /></label>
+              <label class="chk"><input id="ed-showAccentBar" type="checkbox" /> アクセント線</label>
+              <label class="chk"><input id="ed-showFrame" type="checkbox" /> 枠線あり</label>
+            </div>
+
+            <div class="sec-label"><span>ロゴ画像（白背景の自動透過対応）</span></div>
+            <div class="row" style="justify-content:space-between;">
+              <div class="row">
+                <input id="logo-file-input" type="file" accept="image/*" style="display:none;" />
+                <button id="btn-logo-upload" class="btn btn-soft btn-sm">ロゴ画像を選択</button>
+                <button id="btn-logo-remove-bg" class="btn btn-ghost btn-sm" disabled>白背景を透過</button>
+                <button id="btn-logo-clear" class="btn btn-ghost btn-sm" disabled>削除</button>
+              </div>
+              <span id="lbl-logoScale" class="badge b-muted">1.00x</span>
+            </div>
+            <div id="logo-scale-wrap" style="display:none; margin-top:6px;">
+              <input id="f-logoScale" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+            </div>
+
+            <div class="sec-label"><span>オモテ面 手すき紙QRコード</span><span id="f-qr-status" class="badge b-muted">OFF</span></div>
+            <label class="chk" style="margin-bottom:8px;"><input id="f-qrEnabled" type="checkbox" /> オモテ面にQRコードを配置</label>
+            <div id="f-qr-fields" class="fgrid">
+              <div class="fld span-2"><label>URL（?utm_source=qr 等は自動除去）</label><input id="f-qrUrl" type="url" /></div>
+              <div class="fld"><label>サイズ <span id="lbl-f-qrSizeMm">15mm</span></label><input id="f-qrSizeMm" type="range" min="11" max="24" step="1" /></div>
+              <div class="fld"><label>Instagramアカウント名</label><input id="f-qrIgHandle" type="text" /></div>
+              <div class="row span-2">
+                <label class="chk">QR色 <input id="f-qrColor" type="color" /></label>
+                <label class="chk"><input id="f-qrShowIg" type="checkbox" /> インスタアイコン付き</label>
+                <label class="chk"><input id="f-qrBgWhite" type="checkbox" /> 白背景を敷く</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUBTAB 4: AI & SMART PARSER -->
+          <div id="sub-ai" class="subpanel">
+            <div class="sec-label"><span>名刺写真からのAI自動たたき台</span><span id="ai-status-badge" class="badge b-muted">AIキー未設定</span></div>
+            <div id="ref-dropzone" class="dropzone">
+              <input id="ref-file-input" type="file" accept="image/*" style="display:none;" />
+              <div style="font-weight:700;">既存名刺の写真をドロップ / 選択</div>
+              <div style="font-size:11.5px; color:var(--ink-3); margin-top:3px;">JPG / PNG（Gemini APIキー設定で自動読み取り）</div>
+            </div>
+            <div id="ref-preview-area" style="display:none; margin-top:10px; text-align:center;">
+              <img id="ref-thumb-img" style="max-height:150px; border-radius:8px; border:1px solid var(--line);" alt="参考名刺" />
+              <div class="row" style="justify-content:center; margin-top:8px;">
+                <button id="btn-ai-extract" class="btn btn-primary btn-sm">AIで文字・配置を自動抽出</button>
+                <button id="btn-ref-clear" class="btn btn-ghost btn-sm">クリア</button>
+              </div>
+            </div>
+
+            <div class="sec-label"><span>Chatwork / メール依頼文から自動振り分け（APIキー不要）</span></div>
+            <textarea id="smart-paste-text" rows="5" placeholder="会社名・氏名・〒住所・TEL・携帯・メール・Instagram URL などをそのまま貼ってボタンを押してください"></textarea>
+            <div class="row" style="margin-top:8px;">
+              <button id="btn-smart-parse" class="btn btn-soft btn-sm">テキストから自動振り分け</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANE 3: Live Studio Stage & Print Export -->
+        <div class="stage-col">
+          <div class="card">
+            <div class="card-head">
+              <div class="seg" id="preview-mode-seg">
+                <button data-pmode="both" class="active">表＋裏 並べて確認</button>
+                <button data-pmode="front">オモテのみ</button>
+                <button data-pmode="back">ウラのみ</button>
+              </div>
+              <div class="row">
+                <label class="chk"><input id="chk-washi-tex" type="checkbox" checked /> 和紙質感</label>
+                <label class="chk"><input id="chk-safe-guide" type="checkbox" /> 安全線</label>
+              </div>
+            </div>
+
+            <div class="stage-well">
+              <div class="stage-dual">
+                <div id="wrap-preview-front" class="stage-card-box">
+                  <div class="card-frame"><canvas id="preview-front-canvas"></canvas></div>
+                  <span class="stage-caption" id="cap-front">オモテ面</span>
+                </div>
+                <div id="wrap-preview-back" class="stage-card-box">
+                  <div class="card-frame"><canvas id="preview-back-canvas"></canvas></div>
+                  <span class="stage-caption" id="cap-back">ウラ面（共通面）</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-pad" style="display:flex; flex-direction:column; gap:10px;">
+              <div id="washi-quality-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+
+              <div class="fgrid" style="padding-top:8px; border-top:1px solid var(--line);">
+                <div class="fld">
+                  <label>塗りたし（新カット機 PCM-15N）</label>
+                  <select id="ed-bleedMode">
+                    <option value="1mm">周囲 1mm（標準・■干渉なし）</option>
+                    <option value="pro">外側2mm / 中央・行間1mm</option>
+                    <option value="none">塗りたしなし（0mm）</option>
+                  </select>
+                </div>
+                <div class="fld" style="justify-content:flex-end;">
+                  <div class="row">
+                    <label class="chk"><input id="ed-cutMark" type="checkbox" checked /> ■マーク</label>
+                    <label class="chk"><input id="ed-centerLine" type="checkbox" /> 補助線</label>
+                    <label class="chk"><input id="ed-trimBorder" type="checkbox" /> 枠線</label>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-export-10up-all" class="btn btn-primary" style="width:100%; padding:11px;">
+                新カット機 10丁付け印刷PDFを出力（表＋裏・350DPI）
+              </button>
+              <div class="row">
+                <button id="btn-export-10up-front" class="btn btn-soft btn-sm" style="flex:1;">オモテのみ10丁PDF</button>
+                <button id="btn-export-10up-back" class="btn btn-soft btn-sm" style="flex:1;">ウラのみ10丁PDF</button>
+                <button id="btn-export-proof" class="btn btn-ghost btn-sm">確認用PNG</button>
+                <button id="btn-save-as-new" class="btn btn-ghost btn-sm">別名保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 2: 単面PDF / 画像 → 新カット機 10丁付け一発変換
+         ================================================================ -->
+    <section id="view-impose" class="tab-view">
+      <div class="two-pane">
+        <div class="card card-pad" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="row" style="justify-content:space-between;">
+            <h2 style="margin:0; font-size:15px;">単面名刺 → 新カット機（PCM-15N）10丁付け一発変換</h2>
+            <span class="badge b-ok">公式ミリ座標準拠</span>
+          </div>
+          <div class="fgrid">
+            <div>
+              <div id="imp-drop-front" class="dropzone">
+                <input id="imp-file-front" type="file" accept="image/*,.pdf" style="display:none;" />
+                <div style="font-weight:700;">オモテ面をドロップ / 選択</div>
+                <div style="font-size:11.5px; color:var(--ink-3); margin-top:3px;">PNG / JPG / 単面PDF</div>
+                <div id="imp-front-info" style="font-size:11.5px; color:var(--ok); font-weight:700; margin-top:6px;"></div>
+              </div>
+            </div>
+            <div>
+              <div id="imp-drop-back" class="dropzone">
+                <input id="imp-file-back" type="file" accept="image/*,.pdf" style="display:none;" />
+                <div style="font-weight:700;">ウラ面をドロップ（任意）</div>
+                <div style="font-size:11.5px; color:var(--ink-3); margin-top:3px;">2ページ両面PDF出力に対応</div>
+                <div id="imp-back-info" style="font-size:11.5px; color:var(--ok); font-weight:700; margin-top:6px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <button id="btn-imp-from-editor" class="btn btn-soft btn-sm">編集中の名刺（表・裏）を取り込む</button>
+            <button id="btn-imp-clear" class="btn btn-ghost btn-sm">クリア</button>
+          </div>
+
+          <div class="fgrid">
+            <div class="fld"><label>ファイル名（案件名）</label><input id="imp-filename" type="text" value="新カット_10丁付け" /></div>
+            <div class="fld">
+              <label>テンプレート</label>
+              <select id="imp-orientation">
+                <option value="yoko">新カット_10丁横（A4縦・91×55mm）</option>
+                <option value="tate">新カット_10丁タテ（A4横・55×91mm）</option>
+              </select>
+            </div>
+            <div class="fld">
+              <label>塗りたし幅</label>
+              <select id="imp-bleedMode">
+                <option value="1mm">周囲 1.0mm（標準）</option>
+                <option value="pro">外側2.0mm / 中央・行間1.0mm</option>
+                <option value="none">塗りたしなし（0mm）</option>
+              </select>
+            </div>
+            <div class="fld">
+              <label>■カットマーク位置</label>
+              <select id="imp-cutMarkSide">
+                <option value="default">標準位置（横:上中央 / 縦:右中央）</option>
+                <option value="opposite">反対側（縦オモテ左中央など）</option>
+              </select>
+            </div>
+            <div class="fld"><label>プリンタ左右ズレ X <span id="lbl-imp-offX">0.0mm</span></label><input id="imp-offX" type="range" min="-3" max="3" step="0.1" value="0" /></div>
+            <div class="fld"><label>プリンタ上下ズレ Y <span id="lbl-imp-offY">0.0mm</span></label><input id="imp-offY" type="range" min="-3" max="3" step="0.1" value="0" /></div>
+          </div>
+
+          <div class="row">
+            <label class="chk"><input id="imp-cutMark" type="checkbox" checked /> カットマーク■（6×6mm）</label>
+            <label class="chk"><input id="imp-centerLine" type="checkbox" /> センター補助線（17mm）</label>
+            <label class="chk"><input id="imp-cardBorder" type="checkbox" /> 仕上がり枠線（枠あり）</label>
+            <label class="chk"><input id="imp-backRotate180" type="checkbox" /> ウラ面180°回転</label>
+          </div>
+
+          <button id="btn-imp-download" class="btn btn-primary" style="padding:11px;">10丁付け印刷PDFをダウンロード</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>A4 10丁付け配置プレビュー</h2>
+            <span id="imp-spec-badge" class="badge b-muted">210×297mm / 10面</span>
+          </div>
+          <div class="stage-well">
+            <canvas id="imp-preview-canvas" style="max-width:100%; max-height:480px; background:#fff; box-shadow:var(--shadow-card);"></canvas>
+            <div style="font-size:11.5px; color:var(--ink-2); text-align:center;">
+              黒四角（■ 6×6mm）＝PCM-15N光学センサー位置 ／ 行間ドブ2mm・中央ドブ10mm
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 3: 手すき紙QR最適化スタジオ
+         ================================================================ -->
+    <section id="view-qr" class="tab-view">
+      <div class="two-pane">
+        <div class="card card-pad" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="row" style="justify-content:space-between;">
+            <h2 style="margin:0; font-size:15px;">手すき紙専用 QRコード最適化スタジオ</h2>
+            <span class="badge b-ok">凹凸紙・にじみ対策</span>
+          </div>
+          <p style="margin:0; font-size:12.5px; color:var(--ink-2);">
+            Instagram公式QRの <code>?utm_source=qr</code> や中央ロゴによる極細ドット（約0.2mm）を解消し、手すき紙でも確実に読み取れる粗いドット＋Instagramアイコン付きQRを生成します。
+          </p>
+          <div class="fld">
+            <label>変換したいURL</label>
+            <input id="qr-input-url" type="url" value="https://www.instagram.com/kirari_works/?utm_source=qr&igsh=sample123" />
+          </div>
+          <div id="qr-opt-diff" class="q-alert q-ok"></div>
+
+          <div class="fgrid">
+            <div class="fld"><label>印刷サイズ <span id="lbl-qr-size">16mm</span></label><input id="qr-size-mm" type="range" min="11" max="28" step="1" value="16" /></div>
+            <div class="fld">
+              <label>誤り訂正レベル</label>
+              <select id="qr-ec-level">
+                <option value="L">L（7%・最もドット粗め）</option>
+                <option value="M" selected>M（15%・推奨バランス）</option>
+                <option value="Q">Q（25%・やや細かい）</option>
+              </select>
+            </div>
+            <div class="fld"><label>下に表示するアカウント名</label><input id="qr-handle" type="text" value="kirari_works" /></div>
+            <div class="fld">
+              <label>単色カラー</label>
+              <div class="row">
+                <input id="qr-color" type="color" value="#1a1a1a" />
+                <button class="btn btn-ghost btn-xs qr-swatch" data-color="#1a1a1a">墨黒</button>
+                <button class="btn btn-ghost btn-xs qr-swatch" data-color="#512b64">濃紫</button>
+                <button class="btn btn-ghost btn-xs qr-swatch" data-color="#1f3a6d">濃紺</button>
+                <button class="btn btn-ghost btn-xs qr-swatch" data-color="#8b3428">朱</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <label class="chk"><input id="qr-show-ig" type="checkbox" checked /> 下にInstagramアイコン表示</label>
+            <label class="chk"><input id="qr-bg-white" type="checkbox" checked /> 白背景を敷く</label>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <button id="btn-qr-apply-front" class="btn btn-primary btn-sm">名刺オモテ面へ適用</button>
+            <button id="btn-qr-apply-back" class="btn btn-ok btn-sm">名刺ウラ面へ適用</button>
+            <button id="btn-qr-download" class="btn btn-soft btn-sm">高解像度PNG保存</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>手すき紙 読取診断＆プレビュー</h2>
+            <span id="qr-read-badge" class="badge b-ok">読取OK</span>
+          </div>
+          <div class="stage-well">
+            <canvas id="qr-studio-canvas" width="300" height="360" style="max-width:220px; border-radius:6px; box-shadow:var(--shadow-card);"></canvas>
+          </div>
+          <div class="card-pad" style="display:flex; flex-direction:column; gap:10px;">
+            <div id="qr-diagnosis-box"></div>
+            <div class="fgrid-3" style="text-align:center;">
+              <div style="background:var(--bg-muted); padding:10px; border-radius:10px; border:1px solid var(--line);">
+                <div style="font-size:11px; color:var(--ink-3);">1ドット実寸</div>
+                <div id="qr-stat-dot" style="font-size:17px; font-weight:700;">0.45mm</div>
+              </div>
+              <div style="background:var(--bg-muted); padding:10px; border-radius:10px; border:1px solid var(--line);">
+                <div style="font-size:11px; color:var(--ink-3);">バージョン</div>
+                <div id="qr-stat-ver" style="font-size:17px; font-weight:700;">V3 (29×29)</div>
+              </div>
+              <div style="background:var(--bg-muted); padding:10px; border-radius:10px; border:1px solid var(--line);">
+                <div style="font-size:11px; color:var(--ink-3);">推奨最小サイズ</div>
+                <div id="qr-stat-min" style="font-size:17px; font-weight:700;">14mm角</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 4: 出力履歴・バックアップ
+         ================================================================ -->
+    <section id="view-history" class="tab-view">
+      <div class="card">
+        <div class="card-head">
+          <h2>印刷データ出力履歴（最新版管理・取り違え防止）</h2>
+          <div class="row">
+            <button id="btn-backup-export" class="btn btn-soft btn-xs">全データJSONバックアップ</button>
+            <input id="backup-import-input" type="file" accept=".json" style="display:none;" />
+            <button id="btn-backup-import" class="btn btn-ghost btn-xs">JSON復元</button>
+            <button id="btn-reset-presets" class="btn btn-ghost btn-xs">初期17社プリセットに戻す</button>
+          </div>
+        </div>
+        <div id="history-list" class="card-pad" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Staff Swap Modal -->
+  <div id="modal-staff-swap" class="modal-bg">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:15px;">スタッフ差し替え（30秒作成）</h3>
+        <button id="btn-close-swap" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <p id="swap-tpl-title" style="margin:0 0 12px; font-size:12px; color:var(--ink-2);"></p>
+      <div class="fgrid">
+        <div class="fld"><label>新しい氏名 *</label><input id="swap-name" type="text" placeholder="例: 田中 花子" /></div>
+        <div class="fld"><label>ふりがな / ローマ字</label><input id="swap-furigana" type="text" placeholder="例: Tanaka Hanako" /></div>
+        <div class="fld"><label>事業所名・部署</label><input id="swap-department" type="text" /></div>
+        <div class="fld"><label>役職・資格</label><input id="swap-title" type="text" /></div>
+        <div class="fld"><label>携帯電話</label><input id="swap-mobile" type="text" placeholder="090-xxxx-xxxx" /></div>
+        <div class="fld"><label>メールアドレス</label><input id="swap-email" type="text" /></div>
+      </div>
+      <div class="row" style="justify-content:flex-end; margin-top:16px;">
+        <button id="btn-swap-apply" class="btn btn-soft">エディタに反映</button>
+        <button id="btn-swap-pdf" class="btn btn-primary">そのまま10丁付けPDF出力</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="modal-settings" class="modal-bg">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:15px;">AI・プリンタ既定値設定</h3>
+        <button id="btn-close-settings" class="btn btn-ghost btn-xs">✕</button>
+      </div>
+      <div class="fld" style="margin-bottom:12px;">
+        <label>Gemini APIキー（名刺写真のAI自動読取用・任意）</label>
+        <input id="set-gemini-key" type="password" placeholder="AIza..." />
+        <div style="font-size:11px; color:var(--ink-3); margin-top:3px;">※このブラウザ内にのみ保存されます。未設定でも全プリセット編集・10丁付けPDF出力が使えます。</div>
+      </div>
+      <div class="fgrid" style="margin-bottom:16px;">
+        <div class="fld"><label>標準Xズレ補正（mm）</label><input id="set-calib-x" type="number" step="0.1" min="-3" max="3" value="0" /></div>
+        <div class="fld"><label>標準Yズレ補正（mm）</label><input id="set-calib-y" type="number" step="0.1" min="-3" max="3" value="0" /></div>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="btn-save-settings" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
