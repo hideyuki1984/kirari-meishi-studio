@@ -75,7 +75,8 @@ function renderPresetList() {
   const filtered = list.filter((t) => {
     if (state.filterCat !== 'all' && t.group !== state.filterCat) return false;
     if (q) {
-      const hay = `${t.name} ${t.card?.clientName || ''} ${t.card?.front?.company || ''} ${t.card?.front?.department || ''}`.toLowerCase();
+      const f = t.card?.front || {};
+      const hay = `${t.name} ${t.card?.clientName || ''} ${f.company || ''} ${f.department || ''} ${f.name || ''} ${f.furigana || ''} ${f.title || ''} ${f.mobile || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -922,7 +923,24 @@ function init() {
   // TAB 4: Backup & Reset
   $('btn-backup-export').onclick = () => { downloadBlob(new Blob([exportAllDataJson()], { type: 'application/json' }), `kirari_meishi_backup_${todayStamp()}.json`); showToast('バックアップJSONを出力しました'); };
   $('btn-backup-import').onclick = () => $('backup-import-input').click();
-  $('backup-import-input').onchange = async (e) => { const fl = e.target.files?.[0]; if (!fl) return; try { importAllDataJson(await fl.text()); renderCategoryPills(); renderPresetList(); renderHistory(); showToast('バックアップを復元しました'); } catch { showToast('JSON読み込みエラー'); } };
+  $('btn-quick-master').onclick = () => $('quick-master-input').click();
+  const handleJsonImport = async (e) => {
+    const fl = e.target.files?.[0];
+    if (!fl) return;
+    try {
+      importAllDataJson(await fl.text());
+      renderCategoryPills();
+      const all = loadTemplates();
+      if (all.length > 0) selectPreset(all[0].id);
+      renderHistory();
+      showToast(`マスターデータ（全${all.length}件）を読み込みました！`);
+    } catch {
+      showToast('JSONファイルの読み込みに失敗しました');
+    }
+    e.target.value = '';
+  };
+  $('backup-import-input').onchange = handleJsonImport;
+  $('quick-master-input').onchange = handleJsonImport;
   $('btn-reset-presets').onclick = () => { if (!confirm('初期17社プリセットをすべて最新状態に復元しますか？')) return; resetDefaultTemplates(); renderCategoryPills(); selectPreset(loadTemplates()[0].id); showToast('17社プリセットを復元しました'); };
 
   // Settings

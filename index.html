@@ -30,6 +30,8 @@
       </nav>
 
       <div class="row">
+        <input id="quick-master-input" type="file" accept=".json" style="display:none;" />
+        <button id="btn-quick-master" class="btn btn-soft btn-sm">社内マスター読込</button>
         <button id="btn-open-settings" class="btn btn-ghost btn-sm">AI・プリンタ設定</button>
       </div>
     </div>
@@ -37,18 +39,18 @@
 
   <main class="shell">
     <!-- ================================================================
-         TAB 1: 3-Pane Atelier (全17社ライブラリ / 整理された編集 / 表裏同時プレビュー)
+         TAB 1: 3-Pane Atelier (全社・個人ライブラリ / 整理された編集 / 表裏同時プレビュー)
          ================================================================ -->
     <section id="view-editor" class="tab-view active">
       <div class="atelier-grid">
         <!-- PANE 1: Client Preset Library -->
         <aside class="card">
           <div class="card-head">
-            <h2>過去データ・法人一覧</h2>
+            <h2>法人・個人データ一覧</h2>
             <button id="btn-new-blank" class="btn btn-ghost btn-xs">+ 新規</button>
           </div>
           <div style="padding:10px 10px 0;">
-            <input id="preset-search" type="search" placeholder="社名・案件名で検索..." />
+            <input id="preset-search" type="search" placeholder="社名・個人名・役職で検索..." />
           </div>
           <div id="cat-pills" class="cat-pills"></div>
           <div id="preset-list" class="sidebar-scroll"></div>
