@@ -30,6 +30,8 @@
       </nav>
 
       <div class="row">
+        <span id="cloud-status-pill" class="cloud-pill local" title="データ保存先ステータス">ローカル保存</span>
+        <button id="btn-cloud-sync" class="btn btn-ghost btn-xs" style="display:none;" title="クラウドから最新データを再取得">↻ 再同期</button>
         <input id="quick-master-input" type="file" accept=".json" style="display:none;" />
         <button id="btn-quick-master" class="btn btn-soft btn-sm">社内マスター読込</button>
         <button id="btn-open-settings" class="btn btn-ghost btn-sm">AI・プリンタ設定</button>
@@ -38,6 +40,15 @@
   </header>
 
   <main class="shell">
+    <!-- Cloud Empty-DB Onboarding Banner (shown only on first Vercel login before master JSON import) -->
+    <div id="cloud-empty-banner" class="cloud-banner" style="display:none;">
+      <div class="cloud-banner-text">
+        <strong>☁️ クラウドDB接続完了（まだ社内マスターが未登録です）</strong>
+        <span>マイドライブの <code>kirari_meishi_master_全個人ロゴ込み.json</code> を1回だけ読み込むと、全44名の個人データとロゴが全PCへ自動同期されます。</span>
+      </div>
+      <button id="btn-banner-import" class="btn btn-primary btn-sm">今すぐ社内マスターをクラウドへ登録</button>
+    </div>
+
     <!-- ================================================================
          TAB 1: 3-Pane Atelier (全社・個人ライブラリ / 整理された編集 / 表裏同時プレビュー)
          ================================================================ -->
@@ -322,6 +333,7 @@
                 <button id="btn-export-10up-back" class="btn btn-soft btn-sm" style="flex:1;">ウラのみ10丁PDF</button>
                 <button id="btn-export-proof" class="btn btn-ghost btn-sm">確認用PNG</button>
                 <button id="btn-save-as-new" class="btn btn-ghost btn-sm">別名保存</button>
+                <button id="btn-delete-preset" class="btn btn-ghost btn-sm" title="選択中の名刺データを削除">削除</button>
               </div>
             </div>
           </div>
@@ -556,8 +568,51 @@
         <div class="fld"><label>標準Xズレ補正（mm）</label><input id="set-calib-x" type="number" step="0.1" min="-3" max="3" value="0" /></div>
         <div class="fld"><label>標準Yズレ補正（mm）</label><input id="set-calib-y" type="number" step="0.1" min="-3" max="3" value="0" /></div>
       </div>
+      <div id="cloud-session-box" class="cloud-session-box" style="display:none;">
+        <div>
+          <div style="font-size:12px; font-weight:700; color:var(--ok);">☁️ クラウド自動同期（ログイン中）</div>
+          <div id="lbl-cloud-staff" style="font-size:11.5px; color:var(--ink-2); margin-top:2px;">担当者：スタッフ</div>
+        </div>
+        <button id="btn-cloud-logout" class="btn btn-ghost btn-xs">ログアウト</button>
+      </div>
       <div class="row" style="justify-content:flex-end;">
         <button id="btn-save-settings" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Internal Staff Cloud Login Gate (shown ONLY on Vercel Cloud Mode when unauthenticated) -->
+  <div id="cloud-login-gate" class="login-gate" aria-modal="true" role="dialog">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-seal">紙</div>
+        <div>
+          <h2>キラリ名刺スタジオ</h2>
+          <p>社内クラウド自動同期ログイン</p>
+        </div>
+      </div>
+
+      <div id="login-setup-box" class="login-setup" style="display:none;">
+        <div style="font-weight:700; color:var(--warn); margin-bottom:6px;">初期設定がまだ完了していません</div>
+        <p id="login-setup-detail" style="margin:0; font-size:12px; line-height:1.6; color:var(--ink-2);"></p>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="fld">
+          <label for="login-staff-name">担当者名（任意）</label>
+          <input id="login-staff-name" type="text" placeholder="例：箱田 / 友金" autocomplete="name" />
+        </div>
+        <div class="fld">
+          <label for="login-passcode">社内パスワード *</label>
+          <input id="login-passcode" type="password" placeholder="Vercelに設定したパスワード" autocomplete="current-password" required />
+        </div>
+        <div id="login-error-msg" class="q-alert q-danger" style="display:none;"></div>
+        <button id="btn-login-submit" type="submit" class="btn btn-primary" style="width:100%; padding:11px;">
+          ログインして全PCクラウド同期を開始
+        </button>
+      </form>
+      <div class="login-footnote">
+        ※ 作成した名刺・出力履歴はすべて社内専用データベースへ自動保存され、別のパソコンからもそのまま開けます。
       </div>
     </div>
   </div>

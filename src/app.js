@@ -1,13 +1,14 @@
 import { generateQR, optimizeUrlForWashi, evaluateWashiReadability, drawWashiQROnCanvas } from './qr-engine.js';
 import { PCM15N_SPECS, getSlotBleed, buildTenUpPdf, extractEmbeddedJpegFromPdf } from './pdf-engine.js';
 import { createDefaultCardData, inspectWashiQuality, renderCardToCanvas, removeWhiteBackground } from './card-renderer.js';
-import { parseOrderTextOffline, analyzeCardImageWithGemini } from './ai-engine.js';
+import { parseOrderTextOffline, analyzeCardImageWithGemini, analyzeCardImageViaServer } from './ai-engine.js';
 import { CLIENT_CATEGORIES } from './presets.js';
 import {
-  loadTemplates, resetDefaultTemplates, saveTemplate, deleteTemplate,
-  loadHistory, recordPrintJob, deleteHistoryItem,
-  loadGeminiKey, saveGeminiKey, loadPrinterCalib, savePrinterCalib,
-  exportAllDataJson, importAllDataJson
+  cloudState, onCloudStateChange, initCloudSync, cloudFetchAll, cloudLogin, cloudLogout,
+  loadTemplates, resetDefaultTemplatesAsync, saveTemplateAsync, deleteTemplateAsync,
+  loadHistory, recordPrintJob, deleteHistoryItemAsync,
+  loadGeminiKey, saveGeminiKey, loadPrinterCalib, savePrinterCalibAsync,
+  exportAllDataJson, importAllDataJsonAsync
 } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -637,7 +638,7 @@ function renderHistory() {
     </div>`).join('');
 
   mount.querySelectorAll('button[data-hact]').forEach((btn) => {
-    btn.onclick = () => {
+    btn.onclick = async () => {
       if (btn.dataset.hact === 'open') {
         const it = loadHistory().find((x) => x.id === btn.dataset.id);
         if (it?.cardSnapshot) {
@@ -645,7 +646,14 @@ function renderHistory() {
           syncFormFromCard(); renderStructuredBackEditor(); renderPreviews();
           switchTab('editor'); showToast(`v${it.version} を復元しました`);
         }
-      } else { deleteHistoryItem(btn.dataset.id); renderHistory(); }
+      } else {
+        try {
+          await deleteHistoryItemAsync(btn.dataset.id);
+          renderHistory();
+        } catch (err) {
+          showToast(`削除エラー: ${err.message}`);
+        }
+      }
     };
   });
 }
@@ -666,9 +674,78 @@ function switchSub(sub) {
 }
 
 function updateAiBadge() {
-  const ok = Boolean(loadGeminiKey());
+  const localOk = Boolean(loadGeminiKey());
+  const serverOk = cloudState.enabled && cloudState.aiProxyConfigured;
+  const ok = localOk || serverOk;
   $('ai-status-badge').className = `badge ${ok ? 'b-ok' : 'b-muted'}`;
-  $('ai-status-badge').textContent = ok ? 'Gemini AI連携ON' : 'AIキー未設定';
+  $('ai-status-badge').textContent = serverOk && !localOk ? '☁️ 社内AI連携ON' : ok ? 'Gemini AI連携ON' : 'AIキー未設定';
+}
+
+function updateCloudUi(cs = cloudState) {
+  const pill = $('cloud-status-pill');
+  const syncBtn = $('btn-cloud-sync');
+  const banner = $('cloud-empty-banner');
+  const sessionBox = $('cloud-session-box');
+  const gate = $('cloud-login-gate');
+  const setupBox = $('login-setup-box');
+  const setupDetail = $('login-setup-detail');
+  const loginForm = $('login-form');
+
+  if (!cs.enabled) {
+    pill.className = 'cloud-pill local';
+    pill.textContent = 'ローカル保存';
+    syncBtn.style.display = 'none';
+    banner.style.display = 'none';
+    sessionBox.style.display = 'none';
+    gate.classList.remove('open');
+    updateAiBadge();
+    return;
+  }
+
+  // Cloud Mode (Vercel)
+  if (!cs.authenticated) {
+    pill.className = 'cloud-pill local';
+    pill.textContent = '🔒 未ログイン';
+    syncBtn.style.display = 'none';
+    banner.style.display = 'none';
+    sessionBox.style.display = 'none';
+    gate.classList.add('open');
+
+    const missing = [];
+    if (!cs.dbConfigured) missing.push('DATABASE_URL（Vercel Storage の Neon / Postgres 接続）');
+    if (!cs.passcodeConfigured) missing.push('APP_PASSCODE（社内ログインパスワード）');
+    if (missing.length > 0) {
+      setupBox.style.display = 'block';
+      setupDetail.innerHTML = `Vercel の管理画面で以下を設定して再デプロイしてください：<br>• ${missing.join('<br>• ')}`;
+      loginForm.style.display = cs.passcodeConfigured ? 'flex' : 'none';
+    } else {
+      setupBox.style.display = 'none';
+      loginForm.style.display = 'flex';
+    }
+    updateAiBadge();
+    return;
+  }
+
+  // Authenticated Cloud Mode
+  gate.classList.remove('open');
+  syncBtn.style.display = 'inline-flex';
+  sessionBox.style.display = 'flex';
+  $('lbl-cloud-staff').textContent = `担当者：${cs.staff || 'スタッフ'}`;
+  banner.style.display = cs.dbEmpty ? 'flex' : 'none';
+
+  if (cs.syncing) {
+    pill.className = 'cloud-pill syncing';
+    pill.textContent = '☁️ 同期中...';
+  } else if (cs.error) {
+    pill.className = 'cloud-pill error';
+    pill.textContent = '⚠ 同期エラー';
+    pill.title = cs.error;
+  } else {
+    pill.className = 'cloud-pill synced';
+    pill.textContent = `☁️ クラウド同期中${cs.staff ? `（${cs.staff}）` : ''}`;
+    pill.title = cs.lastSyncedAt ? `最終同期: ${new Date(cs.lastSyncedAt).toLocaleTimeString('ja-JP')}` : 'クラウド同期済み';
+  }
+  updateAiBadge();
 }
 
 // ============================================================================
@@ -701,31 +778,60 @@ function init() {
     showToast('新規名刺を作成しました');
   };
 
-  $('btn-save-overwrite').onclick = () => {
+  $('btn-save-overwrite').onclick = async () => {
     const list = loadTemplates();
     const existing = list.find((t) => t.id === state.activePresetId);
     if (existing) {
-      existing.card = structuredClone(state.card);
-      saveTemplate(existing);
-      renderPresetList();
-      showToast(`「${existing.name}」の変更を上書き保存しました`);
+      const updated = { ...existing, card: structuredClone(state.card) };
+      try {
+        await saveTemplateAsync(updated);
+        renderPresetList();
+        showToast(cloudState.enabled ? `☁️ 「${existing.name}」をクラウドへ保存しました（全PC同期）` : `「${existing.name}」の変更を上書き保存しました`);
+      } catch (err) {
+        showToast(`保存エラー: ${err.message}`);
+      }
     } else {
       $('btn-save-as-new').click();
     }
   };
 
-  $('btn-save-as-new').onclick = () => {
-    const name = prompt('保存するプリセット名を入力', `${state.card.clientName || '新規'}（${state.card.orientation === 'tate' ? '縦' : '横'}）`);
+  $('btn-save-as-new').onclick = async () => {
+    const defaultLabel = state.card.front.name
+      ? `${state.card.clientName || '新規'}｜${state.card.front.name}`
+      : `${state.card.clientName || '新規'}（${state.card.orientation === 'tate' ? '縦' : '横'}）`;
+    const name = prompt('保存するプリセット名を入力', defaultLabel);
     if (!name) return;
     const newId = 'tpl-' + Date.now();
-    saveTemplate({
-      id: newId, name, group: 'shop', badge: state.card.orientation === 'tate' ? '10丁タテ' : '10丁横',
-      swatch: [state.card.accentColor || '#222'], card: structuredClone(state.card)
-    });
-    state.activePresetId = newId;
-    $('active-preset-heading').textContent = name;
-    renderCategoryPills(); renderPresetList();
-    showToast(`新規テンプレート「${name}」を保存しました`);
+    const activeTpl = loadTemplates().find((t) => t.id === state.activePresetId);
+    const group = activeTpl?.group || 'shop';
+    try {
+      await saveTemplateAsync({
+        id: newId, name, group, badge: state.card.orientation === 'tate' ? '10丁タテ' : '10丁横',
+        swatch: [state.card.accentColor || '#222'], card: structuredClone(state.card)
+      });
+      state.activePresetId = newId;
+      $('active-preset-heading').textContent = name;
+      renderCategoryPills(); renderPresetList();
+      showToast(cloudState.enabled ? `☁️ 「${name}」をクラウドへ新規保存しました（全PC同期）` : `新規テンプレート「${name}」を保存しました`);
+    } catch (err) {
+      showToast(`保存エラー: ${err.message}`);
+    }
+  };
+
+  $('btn-delete-preset').onclick = async () => {
+    const list = loadTemplates();
+    const target = list.find((t) => t.id === state.activePresetId);
+    if (!target) return showToast('削除するデータを選択してください');
+    if (list.length <= 1) return showToast('最後の1件は削除できません');
+    if (!confirm(`「${target.name}」を削除してもよろしいですか？${cloudState.enabled ? '\n※クラウド上のデータも削除されます。' : ''}`)) return;
+    try {
+      const remaining = await deleteTemplateAsync(target.id);
+      renderCategoryPills();
+      if (remaining.length > 0) selectPreset(remaining[0].id);
+      showToast(`「${target.name}」を削除しました`);
+    } catch (err) {
+      showToast(`削除エラー: ${err.message}`);
+    }
   };
 
   // Top-level bindings
@@ -806,10 +912,17 @@ function init() {
     showToast(`${Object.keys(p).length} 項目を自動振り分けしました`);
   };
   $('btn-ai-extract').onclick = async () => {
-    const key = loadGeminiKey(); if (!key) { $('modal-settings').classList.add('open'); return showToast('Gemini APIキーを設定してください'); }
+    const key = loadGeminiKey();
+    const useServerProxy = !key && cloudState.enabled && cloudState.aiProxyConfigured;
+    if (!key && !useServerProxy) {
+      $('modal-settings').classList.add('open');
+      return showToast('Gemini APIキーを設定してください');
+    }
     const btn = $('btn-ai-extract'); btn.disabled = true; btn.textContent = 'AI解析中...';
     try {
-      const p = await analyzeCardImageWithGemini(key, state.refImageDataUrl);
+      const p = useServerProxy
+        ? await analyzeCardImageViaServer(state.refImageDataUrl)
+        : await analyzeCardImageWithGemini(key, state.refImageDataUrl);
       for (const k of ['company', 'department', 'title', 'name', 'furigana', 'zip', 'address', 'tel', 'mobile', 'fax', 'email', 'web', 'note', 'qrUrl', 'qrIgHandle']) if (p[k]) state.card.front[k] = p[k];
       if (p.qrUrl) state.card.front.qrEnabled = true;
       syncFormFromCard(); renderPreviews(); switchSub('front'); showToast('AIたたき台を生成しました');
@@ -924,46 +1037,148 @@ function init() {
   $('btn-backup-export').onclick = () => { downloadBlob(new Blob([exportAllDataJson()], { type: 'application/json' }), `kirari_meishi_backup_${todayStamp()}.json`); showToast('バックアップJSONを出力しました'); };
   $('btn-backup-import').onclick = () => $('backup-import-input').click();
   $('btn-quick-master').onclick = () => $('quick-master-input').click();
+  $('btn-banner-import').onclick = () => $('quick-master-input').click();
   const handleJsonImport = async (e) => {
     const fl = e.target.files?.[0];
     if (!fl) return;
     try {
-      importAllDataJson(await fl.text());
-      renderCategoryPills();
+      if (cloudState.enabled) showToast('☁️ クラウドDBへ一括登録中...');
+      await importAllDataJsonAsync(await fl.text(), 'replace');
+      hydrateUiFromStorage(true);
       const all = loadTemplates();
-      if (all.length > 0) selectPreset(all[0].id);
-      renderHistory();
-      showToast(`マスターデータ（全${all.length}件）を読み込みました！`);
-    } catch {
-      showToast('JSONファイルの読み込みに失敗しました');
+      showToast(cloudState.enabled
+        ? `☁️ マスターデータ（全${all.length}件）をクラウドへ登録しました！全PCに自動同期されます`
+        : `マスターデータ（全${all.length}件）を読み込みました！`);
+    } catch (err) {
+      showToast(`JSON読込エラー: ${err.message || 'ファイル形式を確認してください'}`);
     }
     e.target.value = '';
   };
   $('backup-import-input').onchange = handleJsonImport;
   $('quick-master-input').onchange = handleJsonImport;
-  $('btn-reset-presets').onclick = () => { if (!confirm('初期17社プリセットをすべて最新状態に復元しますか？')) return; resetDefaultTemplates(); renderCategoryPills(); selectPreset(loadTemplates()[0].id); showToast('17社プリセットを復元しました'); };
-
-  // Settings
-  $('btn-open-settings').onclick = () => { $('set-gemini-key').value = loadGeminiKey(); const c = loadPrinterCalib(); $('set-calib-x').value = c.offsetXmm || 0; $('set-calib-y').value = c.offsetYmm || 0; $('modal-settings').classList.add('open'); };
-  $('btn-close-settings').onclick = () => $('modal-settings').classList.remove('open');
-  $('btn-save-settings').onclick = () => {
-    saveGeminiKey($('set-gemini-key').value);
-    const cx = Number($('set-calib-x').value || 0), cy = Number($('set-calib-y').value || 0);
-    savePrinterCalib({ offsetXmm: cx, offsetYmm: cy });
-    $('imp-offX').value = cx; $('imp-offY').value = cy; $('lbl-imp-offX').textContent = `${cx.toFixed(1)}mm`; $('lbl-imp-offY').textContent = `${cy.toFixed(1)}mm`;
-    updateAiBadge(); $('modal-settings').classList.remove('open'); showToast('設定を保存しました');
+  $('btn-reset-presets').onclick = async () => {
+    if (!confirm('初期19社プリセットをすべて最新状態に復元しますか？')) return;
+    try {
+      await resetDefaultTemplatesAsync();
+      hydrateUiFromStorage(true);
+      showToast('初期プリセットを復元しました');
+    } catch (err) {
+      showToast(`復元エラー: ${err.message}`);
+    }
   };
 
-  // Boot with first preset (Advance Group Official)
-  const cal = loadPrinterCalib();
-  $('imp-offX').value = cal.offsetXmm || 0; $('imp-offY').value = cal.offsetYmm || 0;
-  $('lbl-imp-offX').textContent = `${Number(cal.offsetXmm || 0).toFixed(1)}mm`; $('lbl-imp-offY').textContent = `${Number(cal.offsetYmm || 0).toFixed(1)}mm`;
+  // Settings & Cloud Session
+  $('btn-open-settings').onclick = () => {
+    $('set-gemini-key').value = loadGeminiKey();
+    const c = loadPrinterCalib();
+    $('set-calib-x').value = c.offsetXmm || 0;
+    $('set-calib-y').value = c.offsetYmm || 0;
+    updateCloudUi();
+    $('modal-settings').classList.add('open');
+  };
+  $('btn-close-settings').onclick = () => $('modal-settings').classList.remove('open');
+  $('btn-save-settings').onclick = async () => {
+    saveGeminiKey($('set-gemini-key').value);
+    const cx = Number($('set-calib-x').value || 0), cy = Number($('set-calib-y').value || 0);
+    try {
+      await savePrinterCalibAsync({ offsetXmm: cx, offsetYmm: cy });
+      $('imp-offX').value = cx; $('imp-offY').value = cy;
+      $('lbl-imp-offX').textContent = `${cx.toFixed(1)}mm`; $('lbl-imp-offY').textContent = `${cy.toFixed(1)}mm`;
+      updateAiBadge();
+      $('modal-settings').classList.remove('open');
+      showToast(cloudState.enabled ? '☁️ 設定をクラウド保存しました（全PC共通）' : '設定を保存しました');
+    } catch (err) {
+      showToast(`設定保存エラー: ${err.message}`);
+    }
+  };
+
+  // Helper: Refresh UI from current storage (cloud cache or localStorage)
+  const hydrateUiFromStorage = (forceSelectFirst = false) => {
+    const cal = loadPrinterCalib();
+    $('imp-offX').value = cal.offsetXmm || 0;
+    $('imp-offY').value = cal.offsetYmm || 0;
+    $('lbl-imp-offX').textContent = `${Number(cal.offsetXmm || 0).toFixed(1)}mm`;
+    $('lbl-imp-offY').textContent = `${Number(cal.offsetYmm || 0).toFixed(1)}mm`;
+    renderCategoryPills();
+    const list = loadTemplates();
+    if (list.length > 0) {
+      const keepExisting = !forceSelectFirst && state.activePresetId && list.some((t) => t.id === state.activePresetId);
+      if (keepExisting) {
+        renderPresetList();
+      } else {
+        selectPreset(list[0].id);
+      }
+    } else {
+      renderPresetList();
+    }
+    if (state.activeTab === 'history') renderHistory();
+  };
+
+  // Cloud Login / Logout / Manual Sync
+  onCloudStateChange(updateCloudUi);
+
+  $('login-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const pass = $('login-passcode').value.trim();
+    const staff = $('login-staff-name').value.trim();
+    const errEl = $('login-error-msg');
+    const btn = $('btn-login-submit');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'ログイン＆同期中...';
+    try {
+      await cloudLogin(pass, staff);
+      $('login-passcode').value = '';
+      hydrateUiFromStorage(true);
+      showToast(`☁️ ログインしました（${cloudState.staff || 'スタッフ'}）`);
+    } catch (err) {
+      errEl.textContent = err.message || 'ログインに失敗しました';
+      errEl.style.display = 'flex';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'ログインして全PCクラウド同期を開始';
+    }
+  };
+
+  $('btn-cloud-logout').onclick = async () => {
+    if (!confirm('ログアウトしますか？（次回利用時に社内パスワードの入力が必要です）')) return;
+    $('modal-settings').classList.remove('open');
+    await cloudLogout();
+    showToast('ログアウトしました');
+  };
+
+  $('btn-cloud-sync').onclick = async () => {
+    try {
+      await cloudFetchAll();
+      hydrateUiFromStorage(false);
+      showToast('☁️ クラウドから最新データを同期しました');
+    } catch (err) {
+      showToast(`同期エラー: ${err.message}`);
+    }
+  };
+
+  // Auto-refresh template list & history when returning to the tab after >30s
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!cloudState.enabled || !cloudState.authenticated || cloudState.syncing) return;
+    const last = cloudState.lastSyncedAt ? new Date(cloudState.lastSyncedAt).getTime() : 0;
+    if (Date.now() - last > 30000) {
+      cloudFetchAll().then(() => hydrateUiFromStorage(false)).catch(() => {});
+    }
+  });
+
+  // Boot: Render immediately with local/initial presets, then probe /api/health for Vercel Cloud Mode
   updateAiBadge();
-  renderCategoryPills();
-  const initial = loadTemplates();
-  if (initial.length > 0) selectPreset(initial[0].id);
+  hydrateUiFromStorage(true);
   renderImposePreview();
   renderQrStudio();
+
+  initCloudSync().then((cs) => {
+    updateCloudUi(cs);
+    if (cs.enabled && cs.authenticated) {
+      hydrateUiFromStorage(true);
+    }
+  }).catch(() => {});
 }
 
 document.addEventListener('DOMContentLoaded', init);

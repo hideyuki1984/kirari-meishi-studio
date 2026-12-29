@@ -167,3 +167,21 @@ export async function analyzeCardImageWithGemini(apiKey, imageDataUrl) {
   const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
   return JSON.parse(cleaned);
 }
+
+/**
+ * Calls server-side /api/ai-extract (Vercel GEMINI_API_KEY) when running in cloud mode.
+ */
+export async function analyzeCardImageViaServer(imageDataUrl) {
+  const res = await fetch('/api/ai-extract', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageDataUrl })
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.error || `AI解析サーバーエラー (HTTP ${res.status})`);
+  }
+  return json.data || {};
+}
+

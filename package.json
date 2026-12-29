@@ -1,0 +1,16 @@
+{
+  "name": "kirari-meishi-studio",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "キラリ名刺スタジオ — 手すき和紙名刺データ自動作成＆新カット機（PCM-15N）10丁付け印刷PDF出力システム（クラウド自動同期対応）",
+  "scripts": {
+    "dev": "python3 -m http.server 8080"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
