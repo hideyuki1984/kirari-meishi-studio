@@ -838,7 +838,7 @@ function init() {
   const bindT = (id, key, chk = false) => $(id).addEventListener('input', () => {
     state.card[key] = chk ? $(id).checked : $(id).value;
     if (key === 'layout') {
-      const tateLayouts = ['advance_tate', 'advance_mainichi', 'will_nursing', 'yuzu_kk_tate', 'nishikawa_minimal', 'tate_modern'];
+      const tateLayouts = ['advance_tate', 'advance_mainichi', 'will_nursing', 'yuzu_kk_tate', 'akebono_tate', 'kakigoya_tate', 'nishikawa_minimal', 'tate_modern'];
       state.card.orientation = tateLayouts.includes(state.card.layout) ? 'tate' : 'yoko';
       $('ed-orientation').value = state.card.orientation;
     }
