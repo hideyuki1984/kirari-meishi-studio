@@ -1173,6 +1173,13 @@ function init() {
   renderImposePreview();
   renderQrStudio();
 
+  // Re-render previews once Google Fonts finish loading so typography is 100% crisp
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      renderPreviews();
+    }).catch(() => {});
+  }
+
   initCloudSync().then((cs) => {
     updateCloudUi(cs);
     if (cs.enabled && cs.authenticated) {
